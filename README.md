@@ -38,8 +38,8 @@
 
 ### 共通：データ用リポジトリとトークンを用意する
 
-1. ひな形 [my-discover-data-template](https://github.com/mkdr45/my-discover-data-template) を開き、右上の **Use this template** → **Create a new repository** を押す
-2. Repository name に `my-discover-data` と入れ、公開範囲を **Private** にして作成する
+1. ひな形 [my-discover-data-template](https://github.com/mkdr45/my-discover-data-template) を開き、ファイル一覧の上にある **Use this template** を押す（メニューが出たら **Create a new repository** を選ぶ）
+2. Repository name に `my-discover-data` と入れ、公開範囲を **Private** にして、**Create repository from template** を押す
 3. 作ったリポジトリの `sources.json` の `topics`（話題と検索の言葉）を自分好みに書き換え、**Actions** タブ →「記事を収集」→ **Run workflow** で1回目を動かす（以降は1時間ごとに自動で集まります）
 4. **トークンを作る**：GitHub の Settings → Developer settings → Fine-grained tokens。対象は**データ用リポジトリだけ**、権限は Contents を Read and write
 
