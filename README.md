@@ -40,7 +40,7 @@
 
 1. ひな形 [my-discover-data-template](https://github.com/mkdr45/my-discover-data-template) を開き、ファイル一覧の上にある **Use this template** を押す（メニューが出たら **Create a new repository** を選ぶ）
 2. Repository name に `my-discover-data` と入れ、公開範囲を **Private** にして、**Create repository from template** を押す
-3. 作ったリポジトリの `sources.json` の `topics`（話題と検索の言葉）を自分好みに書き換え、**Actions** タブ →「記事を収集」→ **Run workflow** で1回目を動かす（以降は1時間ごとに自動で集まります）
+3. 作ったリポジトリの `sources.json` の `topics`（話題と検索の言葉）を自分好みに書き換えて保存する。作成した直後と、`sources.json` を保存したときに、すぐ記事が集まります（以降は1時間ごとに自動）
 4. **トークンを作る**：GitHub の Settings → Developer settings → Fine-grained tokens。対象は**データ用リポジトリだけ**、権限は Contents を Read and write
 
 > 非公開リポジトリの GitHub Actions は、無料プランだと月2,000分までです。1時間ごとの収集で月およそ720分を使います。
