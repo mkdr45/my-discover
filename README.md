@@ -38,6 +38,8 @@
 
 ### 共通：データ用リポジトリとトークンを用意する
 
+> アプリを初めて開くと**設定ガイド**が出て、この手順を1つずつ案内します（GitHub の作成画面は、名前・非公開・権限が入った状態で開きます）。ガイドを使う場合は、ここを読まなくてもかまいません。
+
 1. ひな形 [my-discover-data-template](https://github.com/mkdr45/my-discover-data-template) を開き、ファイル一覧の上にある **Use this template** を押す（メニューが出たら **Create a new repository** を選ぶ）
 2. Repository name に `my-discover-data` と入れ、公開範囲を **Private** にして、**Create repository from template** を押す
 3. 作ったリポジトリの `sources.json` の `topics`（話題と検索の言葉）を自分好みに書き換えて保存する。作成した直後と、`sources.json` を保存したときに、すぐ記事が集まります（以降は1時間ごとに自動）
@@ -48,7 +50,7 @@
 ### A. このサイトにつなぐだけ
 
 1. https://mkdr45.github.io/my-discover/ を開く（スマホならホーム画面に追加しておくと、アプリのように使えます）
-2. チューニング（右上のつまみのアイコン）の「GitHub との連携」に、**自分の**データ用リポジトリの名前（例：`yourname/my-discover-data`）とトークンを入れる
+2. 出てきた設定ガイドに沿って進める（ガイドを閉じた場合は、チューニング（右上のつまみのアイコン）の「GitHub との連携」に、**自分の**データ用リポジトリの名前（例：`yourname/my-discover-data`）とトークンを入れる）
 
 **安心のために知っておいてほしいこと**
 

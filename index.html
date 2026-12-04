@@ -49,6 +49,31 @@
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Segoe UI", sans-serif; }
     body { min-height: 100vh; overscroll-behavior-y: none; }
     body.lock { overflow: hidden; }
+    /* はじめての設定ガイド */
+    .ob { position: fixed; inset: 0; z-index: 70; background: var(--bg); overflow-y: auto; display: flex; justify-content: center;
+      padding: calc(28px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom)); }
+    .ob[hidden] { display: none; }
+    .ob-inner { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 14px; }
+    .ob-dots { display: flex; gap: 6px; justify-content: center; }
+    .ob-dots span { width: 8px; height: 8px; border-radius: 4px; background: var(--border); transition: width .2s; }
+    .ob-dots span.on { width: 22px; background: var(--accent); }
+    .ob-hero { font-size: 48px; text-align: center; margin-top: 12px; }
+    .ob h2 { font-size: 22px; margin: 4px 0 0; }
+    .ob p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--muted); }
+    .ob ol { margin: 0; padding: 14px 16px 14px 34px; background: var(--card-2); border-radius: 14px; }
+    .ob li { font-size: 14px; line-height: 1.7; margin: 2px 0; }
+    .ob b { color: var(--text); }
+    .ob a { color: var(--accent); }
+    .ob .btn { width: 100%; height: 48px; border-radius: 24px; font-size: 15px; display: grid; place-items: center; text-decoration: none; }
+    .ob a.btn { color: var(--on-accent); }
+    .ob-link { align-self: center; padding: 6px 10px; font-size: 13px; color: var(--muted); }
+    .ob-note { font-size: 12px !important; }
+    .ob-status { min-height: 20px; font-size: 14px; font-weight: 600; }
+    .ob-status.ok { color: var(--ok); } .ob-status.ng { color: var(--danger); }
+    .ob select { width: 100%; height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 16px; }
+    .ob-topics { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ob-topics button { padding: 8px 14px; border-radius: 18px; border: 1px solid var(--border); font-size: 14px; }
+    .ob-topics button.on { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; }
     button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
     [hidden] { display: none !important; }
 
@@ -368,6 +393,14 @@
     </div>
   </main>
 
+  <!-- はじめての設定ガイド（トークンが未設定のときに表示） -->
+  <div id="onboard" class="ob" role="dialog" aria-modal="true" aria-label="はじめての設定" hidden>
+    <div class="ob-inner">
+      <div class="ob-dots" id="ob-dots"></div>
+      <div class="ob-inner" id="ob-body"></div>
+    </div>
+  </div>
+
   <!-- 話題切り替えの案内 -->
   <div id="page-hint" class="page-hint" aria-hidden="true"></div>
 
@@ -415,6 +448,7 @@
           </div>
           <button class="btn" id="token-save" style="margin-top:8px">保存して有効にする</button>
         </div>
+        <button class="btn ghost" id="ob-open" style="margin-top:8px">かんたん設定ガイドを開く</button>
         <button class="btn ghost" id="sync-clear" hidden>トークンを削除</button>
       </div>
       <div class="section">
@@ -723,7 +757,7 @@
         : (reason === '401' ? 'トークンが無効か、期限切れです。チューニングから設定し直してください。'
           : (reason === '403' || reason === '404') ? `データ用リポジトリ（${getDataRepo()}）を読めません。リポジトリ名と、トークンの対象リポジトリを確かめてください。`
           : '通信状態を確認して、もう一度お試しください。');
-      $('#empty-settings').textContent = 'チューニングを開く';
+      $('#empty-settings').textContent = reason === 'setup' ? '設定をはじめる' : 'チューニングを開く';
       $('#updated').textContent = '未設定';
     }
 
@@ -741,6 +775,7 @@
         const fresh = json.articles.filter(a => !seen.has(a.id)).length;
         data = json;
         $('#empty h3').textContent = '表示できる記事がありません';
+        $('#empty-settings').textContent = 'チューニングを開く';
         $('#empty p').textContent = '話題をフォローするか、チューニングで「意外な記事の割合」を上げてみてください。';
         state.seenIds = json.articles.map(a => a.id);
         state.dismissedIds = state.dismissedIds.slice(-1000);
@@ -931,6 +966,7 @@
       $('#sync-status').classList.toggle('on', on);
       $('#sync-form').hidden = on;
       $('#sync-clear').hidden = !on;
+      $('#ob-open').hidden = on;
       $('#sync-help').textContent = on
         ? `データ用リポジトリ：${getDataRepo()}。新しい話題をフォローすると、数分で記事が届きます。`
         : '記事・話題・本棚は、あなたの非公開リポジトリ（データ用）に置かれます。リポジトリ名と GitHub のトークン（合言葉）を入れてください。トークンはこの端末の中にだけ保存されます。';
@@ -1413,7 +1449,8 @@
     function setupEvents() {
       $('#refresh-btn').addEventListener('click', () => refresh(true));
       $('#settings-btn').addEventListener('click', () => openSheet('sheet-settings'));
-      $('#empty-settings').addEventListener('click', () => openSheet('sheet-settings'));
+      $('#empty-settings').addEventListener('click', () => getToken() ? openSheet('sheet-settings') : obOpen());
+      $('#ob-open').addEventListener('click', () => { closeSheet(); obOpen(); });
       $('#saved-btn').addEventListener('click', openShelf);
       $('#theme-btn').addEventListener('click', () => {
         state.theme = state.theme === 'dark' ? 'light' : 'dark';
@@ -1877,6 +1914,193 @@
     }
 
     /* =========================================================
+       はじめての設定ガイド
+       ① データの置き場所を作る → ② 鍵を作る → ③ 鍵を貼る → ④ 話題を選ぶ
+       GitHub の作成画面は、URL の項目で名前・権限などを前もって埋めた状態で開く
+       ========================================================= */
+    const TEMPLATE_REPO = { owner: 'mkdr45', name: 'my-discover-data-template' };
+    const OB_STEP_KEY = 'discover_onboard_step';
+    const OB_LATER_KEY = 'discover_onboard_later';
+    const OB_STEPS = 5;
+    let obStep = 0, obPicked = null;
+
+    const obRepoUrl = () => 'https://github.com/new?' + new URLSearchParams({
+      template_owner: TEMPLATE_REPO.owner, template_name: TEMPLATE_REPO.name, owner: '@me',
+      name: 'my-discover-data', visibility: 'private', description: 'My Discover のデータ（話題・記事・本棚）'
+    });
+    const obTokenUrl = () => 'https://github.com/settings/personal-access-tokens/new?' + new URLSearchParams({
+      name: 'My Discover', expires_in: '366', contents: 'write',
+      description: 'My Discover のアプリ・Chrome 拡張・ショートカットが、データ用リポジトリ（my-discover-data）を読み書きするための鍵'
+    });
+
+    function obOpen(step) {
+      obStep = step ?? (Number(localStorage.getItem(OB_STEP_KEY)) || 0);
+      if (getToken() && obStep < 4) obStep = 4;
+      $('#onboard').hidden = false;
+      document.body.classList.add('lock');
+      obRender();
+    }
+    function obClose(later) {
+      $('#onboard').hidden = true;
+      document.body.classList.remove('lock');
+      try { later ? localStorage.setItem(OB_LATER_KEY, '1') : localStorage.removeItem(OB_STEP_KEY); } catch (e) {}
+    }
+    function obGo(step) {
+      obStep = step;
+      try { localStorage.setItem(OB_STEP_KEY, String(step)); } catch (e) {}
+      obRender();
+      $('#onboard').scrollTop = 0;
+    }
+    function obStatus(text, ok) {
+      const el = $('#ob-status');
+      el.textContent = text;
+      el.className = 'ob-status' + (ok === true ? ' ok' : ok === false ? ' ng' : '');
+    }
+
+    function obRender() {
+      $('#ob-dots').innerHTML = Array.from({ length: OB_STEPS }, (_, i) => `<span class="${i === obStep ? 'on' : ''}"></span>`).join('');
+      const back = obStep > 0 && obStep < 4 ? `<button class="ob-link" data-ob="back">← 戻る</button>` : '';
+      const views = [
+        `<div class="ob-hero">📰</div>
+         <h2>My Discover へようこそ</h2>
+         <p>好きな話題のニュースが1時間ごとに集まり、気になった記事を「あとで読む」本棚に保存できるアプリです。記事も本棚も、<b>あなただけの非公開の置き場所</b>に保存されます。</p>
+         <p>はじめに、3つだけ設定します（5分ほど）。</p>
+         <ol><li>データの置き場所を作る</li><li>鍵（トークン）を作る</li><li>鍵をこのアプリに貼る</li></ol>
+         <p class="ob-note">置き場所には GitHub を使います。アカウントがない場合は、先に <a href="https://github.com/signup" target="_blank" rel="noopener">github.com で無料で作成</a>してください。</p>
+         <button class="btn" data-ob="next">はじめる</button>
+         <button class="ob-link" data-ob="have">鍵をもう持っている</button>
+         <button class="ob-link" data-ob="later">あとで設定する</button>`,
+
+        `<h2>① データの置き場所を作る</h2>
+         <p>あなたの話題・記事・本棚を入れる、非公開のリポジトリ（GitHub 上のフォルダのようなもの）を作ります。</p>
+         <ol>
+           <li>下のボタンを押す。名前（my-discover-data）と <b>Private</b>（非公開）が入った状態で GitHub が開きます</li>
+           <li>いちばん下の緑の作成ボタン（<b>Create repository</b>）を押す</li>
+           <li>このアプリに戻って「作成した」を押す</li>
+         </ol>
+         <a class="btn" href="${obRepoUrl()}" target="_blank" rel="noopener">GitHub で作成画面を開く</a>
+         <button class="btn ghost" data-ob="next">作成した → 次へ</button>
+         <p class="ob-note">作成すると、記事集めが自動で始まります（1分ほどで終わります）。</p>
+         ${back}`,
+
+        `<h2>② 鍵（トークン）を作る</h2>
+         <p>このアプリが、①の置き場所を読み書きするための鍵です。名前・期限（1年）・権限は入った状態で開きます。</p>
+         <ol>
+           <li>下のボタンを押す</li>
+           <li><b>Repository access</b> で <b>Only select repositories</b> を選び、<b>my-discover-data</b> を選ぶ</li>
+           <li>いちばん下の <b>Generate token</b> を押す</li>
+           <li>表示された鍵（<b>github_pat_</b> で始まる長い文字）をコピーする</li>
+         </ol>
+         <a class="btn" href="${obTokenUrl()}" target="_blank" rel="noopener">GitHub で鍵の作成画面を開く</a>
+         <button class="btn ghost" data-ob="next">コピーした → 次へ</button>
+         <p class="ob-note">鍵はパスワードと同じです。人に見せないでください。鍵の画面は一度しか表示されないので、閉じる前にコピーしてください。</p>
+         ${back}`,
+
+        `<h2>③ 鍵を貼る</h2>
+         <p>コピーした鍵を貼り付けて「つなぐ」を押してください。置き場所はアプリが自動で見つけます。</p>
+         <div class="field"><i data-icon="plus"></i><input type="password" id="ob-token" placeholder="github_pat_ で始まる鍵を貼り付け" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+         ${navigator.clipboard?.readText ? '<button class="btn ghost" data-ob="paste">コピーした鍵を貼り付ける</button>' : ''}
+         <div id="ob-pick"></div>
+         <button class="btn" data-ob="connect">つなぐ</button>
+         <div id="ob-status" class="ob-status"></div>
+         <p class="ob-note">鍵は、この端末のブラウザの中にだけ保存されます。ほかのどこにも送られません。</p>
+         ${back}`,
+
+        `<h2>④ 読みたい話題を選ぶ</h2>
+         <p>タップして選んでください。あとからチューニングで、いつでも追加・解除できます。新しい話題の記事は、数分で届きます。</p>
+         <div class="ob-topics" id="ob-topics"></div>
+         <button class="btn" data-ob="finish">はじめる</button>`
+      ];
+      $('#ob-body').innerHTML = views[obStep];
+      hydrateIcons();
+      if (obStep === 4) {
+        const chosen = new Set(followed());
+        const all = [...new Set([...followed(), ...data.topics.map(t => t.name), ...TOPIC_DICTIONARY])];
+        $('#ob-topics').innerHTML = all.map(t => `<button class="${chosen.has(t) ? 'on' : ''}" data-topic="${esc(t)}">${esc(t)}</button>`).join('');
+        $('#ob-topics').onclick = (e) => { const b = e.target.closest('[data-topic]'); if (b) b.classList.toggle('on'); };
+      }
+    }
+
+    async function obConnect() {
+      const token = ($('#ob-token').value || '').trim().replace(/\s/g, '');
+      if (!token) { obStatus('鍵を貼り付けてください', false); return; }
+      const pickEl = $('#ob-pick select');
+      if (pickEl) { await obUse(token, pickEl.value); return; }
+      obStatus('確かめています…');
+      let repos;
+      try {
+        const res = await fetch('https://api.github.com/user/repos?per_page=100&sort=updated', {
+          cache: 'no-store', headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }
+        });
+        if (res.status === 401) { obStatus('鍵が無効か、期限切れです。もう一度コピーして貼り付けてください', false); return; }
+        if (!res.ok) { obStatus(`確かめられませんでした（${res.status}）。少し待ってからもう一度お試しください`, false); return; }
+        repos = await res.json();
+      } catch (e) { obStatus('通信できませんでした。電波の状態を確かめてください', false); return; }
+      // 鍵で選んだ非公開リポジトリが候補。名前が my-discover-data のものを優先する
+      const priv = repos.filter(r => r.private);
+      const pool = priv.length ? priv : repos;
+      const named = pool.find(r => r.name === 'my-discover-data');
+      const likely = pool.filter(r => /discover/i.test(r.name));
+      const pick = named || (pool.length === 1 ? pool[0] : likely.length === 1 ? likely[0] : null);
+      if (pick) { await obUse(token, pick.full_name); return; }
+      if (!pool.length) { obStatus('この鍵で使える置き場所が見つかりません。②で my-discover-data を選んだか確かめてください', false); return; }
+      const sorted = [...likely, ...pool.filter(r => !likely.includes(r))];
+      $('#ob-pick').innerHTML = `<p style="margin-bottom:8px">置き場所が複数見つかりました。①で作ったものを選んで、もう一度「つなぐ」を押してください。</p>
+        <select>${sorted.map(r => `<option value="${esc(r.full_name)}">${esc(r.full_name)}</option>`).join('')}</select>`;
+      obStatus('');
+    }
+
+    async function obUse(token, repo) {
+      obStatus(`${repo} を確かめています…`);
+      const prev = { token: getToken(), repo: localStorage.getItem(DATA_REPO_KEY) };
+      try { localStorage.setItem(TOKEN_KEY, token); localStorage.setItem(DATA_REPO_KEY, repo); } catch (e) { obStatus('この端末では保存できませんでした', false); return; }
+      const undo = () => { try {
+        prev.token ? localStorage.setItem(TOKEN_KEY, prev.token) : localStorage.removeItem(TOKEN_KEY);
+        prev.repo ? localStorage.setItem(DATA_REPO_KEY, prev.repo) : localStorage.removeItem(DATA_REPO_KEY);
+      } catch (e) {} };
+      try {
+        const res = await dataApi('/contents/sources.json');
+        if (res.status === 404) { undo(); obStatus(`${repo} は My Discover の置き場所ではないようです。①の作成画面から作り直すか、別の置き場所を選んでください`, false); return; }
+        if (!res.ok) { undo(); obStatus(`${repo} を読めませんでした（${res.status}）。②で my-discover-data を選んだか確かめてください`, false); return; }
+      } catch (e) { undo(); obStatus('通信できませんでした。電波の状態を確かめてください', false); return; }
+      $('#ob-token').value = '';
+      obStatus(`✓ ${repo} につながりました`, true);
+      renderSync();
+      shelfSyncNow();
+      await refresh(false);
+      setTimeout(() => obGo(4), 700);
+    }
+
+    function obFinish() {
+      const list = [...document.querySelectorAll('#ob-topics .on')].map(b => b.dataset.topic);
+      obClose(false);
+      if (list.length) setTopics(list);
+      watchForNewTopics();
+      toast(list.length ? `設定が終わりました。「${list.slice(0, 3).join('」「')}」${list.length > 3 ? 'など' : ''}の記事を集めます` : '設定が終わりました');
+    }
+
+    function setupOnboard() {
+      $('#onboard').addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-ob]');
+        if (!b) return;
+        const act = b.dataset.ob;
+        if (act === 'next') obGo(obStep + 1);
+        else if (act === 'back') obGo(obStep - 1);
+        else if (act === 'have') obGo(3);
+        else if (act === 'later') { obClose(true); showSetup('setup'); }
+        else if (act === 'finish') obFinish();
+        else if (act === 'paste') {
+          try { $('#ob-token').value = (await navigator.clipboard.readText()).trim(); obStatus('貼り付けました。「つなぐ」を押してください'); }
+          catch (err) { obStatus('自動で貼り付けられませんでした。入力欄を長押しして貼り付けてください', false); }
+        } else if (act === 'connect') {
+          b.disabled = true;
+          try { await obConnect(); } finally { b.disabled = false; }
+        }
+      });
+      $('#onboard').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'ob-token') $('[data-ob="connect"]').click(); });
+    }
+
+    /* =========================================================
        起動
        ========================================================= */
     async function init() {
@@ -1892,6 +2116,8 @@
       renderTopics();
       renderSync();
       setupShelf();
+      setupOnboard();
+      if (!getToken() && !localStorage.getItem(OB_LATER_KEY)) obOpen();
       await refresh(false);
       renderTopics();
       watchForNewTopics();
