@@ -1,0 +1,36 @@
+name: Publish
+
+# アプリの外枠（画面・同期のしかた）だけを GitHub Pages に公開する。
+# 記事・話題・本棚は、各自の非公開リポジトリ（データ用）に置き、アプリがトークンで読む。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          mkdir -p _site
+          cp index.html manifest.json sw.js *.png _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

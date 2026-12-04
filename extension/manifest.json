@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "本棚に保存（My Discover）",
+  "version": "1.1.0",
+  "description": "開いているページを My Discover の本棚（未読）に保存します。ページの本文も一緒に送るので、ログインが必要なページや X のポストも要約できます。",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["https://api.github.com/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "本棚に保存", "default_icon": { "128": "icon.png" } },
+  "icons": { "128": "icon.png" },
+  "options_page": "options.html",
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+S", "mac": "Alt+Shift+S" },
+      "description": "本棚に保存"
+    }
+  }
+}

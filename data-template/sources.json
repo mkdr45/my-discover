@@ -1,0 +1,38 @@
+{
+  "_説明": "記事の収集設定です。topics に話題を足すと、その話題の記事も1時間ごとに集めます。keywords は検索に使う言葉（最初の言葉ではてブを検索し、全部の言葉でGoogleニュースを検索）。 youtube にチャンネルを足すと、そのチャンネルの新着動画・配信も集めます（channelId はチャンネルのID）。 アプリでフォローした話題は topics.json に自動で書き込まれ、同じように集められます。",
+  "topics": [
+    {
+      "name": "AI",
+      "keywords": [
+        "生成AI",
+        "ChatGPT",
+        "Claude",
+        "Gemini"
+      ]
+    },
+    {
+      "name": "ガジェット",
+      "keywords": [
+        "ガジェット",
+        "スマートフォン"
+      ]
+    }
+  ],
+  "youtube": [],
+  "discover": [
+    {
+      "name": "はてブ 総合",
+      "url": "https://b.hatena.ne.jp/hotentry/all.rss"
+    },
+    {
+      "name": "はてブ テクノロジー",
+      "url": "https://b.hatena.ne.jp/hotentry/it.rss"
+    }
+  ],
+  "exclude": [],
+  "maxAgeDays": 3,
+  "youtubeMaxAgeDays": 7,
+  "perTopicMax": 40,
+  "discoverMax": 80,
+  "topicMaxAgeDays": 7
+}

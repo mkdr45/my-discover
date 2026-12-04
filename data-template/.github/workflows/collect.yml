@@ -1,0 +1,48 @@
+name: 記事を収集
+
+# 1時間ごとに記事を集め、articles.json を feed ブランチ（履歴を残さない1コミットだけのブランチ）に置く。
+# My Discover のアプリは、トークンを使って feed ブランチの articles.json を読む。
+# 非公開リポジトリなので GitHub Actions の無料枠（月2,000分）を使う。1回は1分に切り上げて数えられる → 1時間ごとで月約720分。
+on:
+  schedule:
+    - cron: "17 * * * *"      # 毎時17分（毎時0分は GitHub 側が混むため、ずらしている）
+  workflow_dispatch:           # 手動実行ボタン
+  push:
+    branches: [main]
+    paths:                     # 話題の設定が変わったときだけ、すぐ集め直す（本棚の更新では動かない）
+      - topics.json
+      - sources.json
+      - fetch.mjs
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 記事を収集
+        run: node fetch.mjs
+
+      - name: feed ブランチに置く（毎回1コミットで上書き）
+        run: |
+          mkdir -p "$RUNNER_TEMP/feed"
+          cp articles.json "$RUNNER_TEMP/feed/"
+          cd "$RUNNER_TEMP/feed"
+          git init -q -b feed
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add articles.json
+          git commit -q -m "記事を収集 $(date -u +%FT%TZ)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" feed

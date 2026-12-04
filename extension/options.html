@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <title>本棚に保存 の設定</title>
+  <style>
+    body { font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; max-width: 560px; margin: 32px auto; padding: 0 16px; color: #202124; }
+    h1 { font-size: 18px; }
+    input { width: 100%; box-sizing: border-box; height: 40px; padding: 0 12px; border: 1px solid #dadce0; border-radius: 8px; font-size: 14px; }
+    button { margin-top: 10px; height: 36px; padding: 0 18px; border: 0; border-radius: 18px; background: #1a73e8; color: #fff; font-weight: 600; cursor: pointer; }
+    #status { margin-top: 12px; font-weight: 600; }
+    .ok { color: #188038; } .ng { color: #d93025; }
+    .muted { color: #5f6368; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>本棚に保存 の設定</h1>
+  <p>My Discover と同じ「データ用リポジトリ」の名前と GitHub トークン（<code>github_pat_</code> で始まるもの）を入れてください。どちらもこの Chrome の中にだけ保存されます。</p>
+  <input type="text" id="repo" placeholder="データ用リポジトリ（例: yourname/my-discover-data）" autocomplete="off" style="margin-bottom:8px">
+  <input type="password" id="token" placeholder="GitHubトークンを貼り付け" autocomplete="off">
+  <button id="save">保存して確かめる</button>
+  <div id="status"></div>
+  <p class="muted">使い方：保存したいページで、ツールバーの本棚ボタンを押す（または Option + Shift + S）。ボタンに ✓ が出れば保存できています。</p>
+  <script src="options.js"></script>
+</body>
+</html>
