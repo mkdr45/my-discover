@@ -10,7 +10,8 @@
 
 | 置き場所 | 中身 | 公開 |
 |---|---|---|
-| このリポジトリ | アプリの画面・同期のしかた・Chrome 拡張・データ用のひな形 | 公開 |
+| このリポジトリ | アプリの画面・同期のしかた・Chrome 拡張 | 公開 |
+| [my-discover-data-template](https://github.com/mkdr45/my-discover-data-template) | データ用リポジトリのひな形（`data-template/` と同じ中身） | 公開 |
 | あなたのデータ用リポジトリ | 話題の設定、集めた記事、本棚、郵便受け | **非公開** |
 
 アプリは GitHub Pages で公開されますが、記事も本棚も、あなたの非公開リポジトリからトークンで読み書きします。
@@ -37,9 +38,9 @@
 
 ### 共通：データ用リポジトリとトークンを用意する
 
-1. GitHub で**非公開**のリポジトリを作る（例：`my-discover-data`）
-2. このリポジトリの `data-template/` の中身（`fetch.mjs`・`sources.json`・`topics.json`・`.github/workflows/collect.yml`）を、データ用リポジトリの一番上に置く
-3. `sources.json` の `topics`（話題と検索の言葉）を自分好みに書き換える。1時間ごとに、ここに書いた話題の記事が集まります（Actions タブから手動でもすぐ動かせます）
+1. ひな形 [my-discover-data-template](https://github.com/mkdr45/my-discover-data-template) を開き、右上の **Use this template** → **Create a new repository** を押す
+2. Repository name に `my-discover-data` と入れ、公開範囲を **Private** にして作成する
+3. 作ったリポジトリの `sources.json` の `topics`（話題と検索の言葉）を自分好みに書き換え、**Actions** タブ →「記事を収集」→ **Run workflow** で1回目を動かす（以降は1時間ごとに自動で集まります）
 4. **トークンを作る**：GitHub の Settings → Developer settings → Fine-grained tokens。対象は**データ用リポジトリだけ**、権限は Contents を Read and write
 
 > 非公開リポジトリの GitHub Actions は、無料プランだと月2,000分までです。1時間ごとの収集で月およそ720分を使います。
