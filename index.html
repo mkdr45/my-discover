@@ -542,6 +542,7 @@
     function defaults() {
       return {
         topics: null,          // null = 収集中の話題をすべてフォロー
+        topicsBase: null,      // 前回ほかの端末とそろえた話題の一覧（追加・解除を見分けるため）
         playfulness: 20,       // 意外な記事の割合（％）
         savedItems: {},        // 保存した記事（元の記事が消えても残るよう中身ごと保存）
         likedIds: [],
@@ -928,30 +929,73 @@
     const b64decode = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), c => c.charCodeAt(0)));
 
 
-    // 戻り値: 'notoken'（未設定）/ 'same'（変更なし）/ 'ok'（書き込み成功）。失敗時は例外
-    async function syncTopics(retry = true) {
+    // 話題の一覧を合わせる。base = 前回そろえた一覧。local での追加と解除だけを remote に当てる
+    function mergeTopics(base, local, remote) {
+      const removed = new Set(base.filter(t => !local.includes(t)));
+      const out = remote.filter(t => !removed.has(t));
+      for (const t of local) if (!base.includes(t) && !out.includes(t)) out.push(t);
+      return out;
+    }
+    const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+    // フォロー中の話題を topics.json とそろえる（ほかの端末での追加・解除も受け取る）
+    // edited = この端末で話題を変えた直後かどうか
+    // 戻り値: 'notoken'（未設定）/ 'same'（書き込みなし）/ 'ok'（書き込み成功）。失敗時は例外
+    let topicsRun = Promise.resolve();
+    function syncTopics(edited = false) { // 同時に2つ走らないよう、順番に行う
+      const run = topicsRun.then(() => syncTopicsOnce(edited));
+      topicsRun = run.catch(() => {});
+      return run;
+    }
+    async function syncTopicsOnce(edited) {
       if (!getToken()) return 'notoken';
-      const names = followed().slice(0, 40);
-      let sha;
-      const cur = await dataApi('/contents/topics.json');
-      if (cur.status === 200) {
-        const j = await cur.json();
-        sha = j.sha;
-        try { if (JSON.stringify(JSON.parse(b64decode(j.content)).topics) === JSON.stringify(names)) return 'same'; } catch (e) { /* 壊れていたら上書き */ }
-      } else if (cur.status !== 404) {
-        throw new Error(String(cur.status));
+      for (let attempt = 0; attempt < 3; attempt++) {
+        let sha, remote = [], readable = false;
+        const cur = await dataApi('/contents/topics.json');
+        if (cur.status === 200) {
+          const j = await cur.json();
+          sha = j.sha;
+          try { const t = JSON.parse(b64decode(j.content)).topics; if (Array.isArray(t)) { remote = t.map(String); readable = true; } } catch (e) { /* 壊れていたら上書き */ }
+        } else if (cur.status !== 404) {
+          throw new Error(String(cur.status));
+        }
+        const local = state.topics, base = readable ? state.topicsBase : null; // 一覧が無い・壊れているときは、比べずに手元を残す
+        let next;
+        if (Array.isArray(base) && local) next = mergeTopics(base, local, remote);
+        else if (!local) { if (!remote.length) return 'same'; next = remote; }   // まだ選んでいない端末は、届いた一覧に合わせる
+        else if (!remote.length) next = local;
+        else next = edited ? mergeTopics([], local, remote) : remote;            // 初めてそろえるときは、最後に編集された一覧に合わせる
+        const write = !sameList(next, remote);
+        if (write) {
+          const res = await dataApi('/contents/topics.json', {
+            method: 'PUT',
+            body: JSON.stringify({
+              message: `フォロー中の話題を更新（${next.length}件）`,
+              content: b64encode(JSON.stringify({ topics: next }, null, 2) + '\n'),
+              sha
+            })
+          });
+          if (res.status === 409 || res.status === 422) continue; // 同時に書き換わった。読み直してやり直す
+          if (!res.ok) throw new Error(String(res.status));
+        }
+        // 通信中にこの端末で変えた分があれば、それも残す（その分は次の同期で送られる）
+        const now = state.topics;
+        const merged = now ? mergeTopics(local || [], now, next) : next;
+        state.topicsBase = next;
+        const changed = !sameList(merged, now);
+        state.topics = merged;
+        persist();
+        if (changed) {
+          buildFeed(); render(); renderTopics();
+          const gone = (now || []).filter(t => !merged.includes(t)), added = merged.filter(t => !(now || []).includes(t));
+          if (now && (added.length || gone.length)) {
+            toast('ほかの端末の話題を反映しました（' + [...added.map(t => `＋${t}`), ...gone.map(t => `−${t}`)].slice(0, 4).join('、') + '）');
+          }
+          watchForNewTopics();
+        }
+        return write ? 'ok' : 'same';
       }
-      const res = await dataApi('/contents/topics.json', {
-        method: 'PUT',
-        body: JSON.stringify({
-          message: `フォロー中の話題を更新（${names.length}件）`,
-          content: b64encode(JSON.stringify({ topics: names }, null, 2) + '\n'),
-          sha
-        })
-      });
-      if (res.status === 409 && retry) return syncTopics(false); // 同時に書き換わった場合は1回だけやり直す
-      if (!res.ok) throw new Error(String(res.status));
-      return 'ok';
+      throw new Error('409');
     }
 
     function syncErrorMessage(e) {
@@ -967,7 +1011,7 @@
       clearTimeout(syncTimer);
       syncTimer = setTimeout(async () => {
         try {
-          const result = await syncTopics();
+          const result = await syncTopics(true);
           if (result === 'ok') watchForNewTopics();
         } catch (e) { toast(syncErrorMessage(e)); }
       }, 1500);
@@ -1014,6 +1058,7 @@
       const repo = $('#repo-input').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, '');
       if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { toast('データ用リポジトリは「ユーザー名/リポジトリ名」の形で入れてください'); return; }
       if (!value) { toast('トークンを貼り付けてください'); return; }
+      if (repo !== getDataRepo()) state.topicsBase = null; // 別の置き場所では、前にそろえた一覧と比べない
       try { localStorage.setItem(TOKEN_KEY, value); localStorage.setItem(DATA_REPO_KEY, repo); } catch (e) { toast('この端末では保存できませんでした'); return; }
       $('#token-save').disabled = true;
       try {
@@ -1540,6 +1585,7 @@
         $('#play-slider').value = state.playfulness;
         buildFeed(); render(); renderTopics();
         toast('学習内容と設定を初期化しました（保存した記事は残しています）');
+        scheduleSync();
       });
 
       $('#token-save').addEventListener('click', saveToken);
@@ -1944,7 +1990,11 @@
         toast(v ? `「${v}」に振り分けました` : '未分類にしました');
       });
       $('#token-save').addEventListener('click', () => setTimeout(shelfSyncNow, 1500));
-      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') shelfSyncNow(); });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        shelfSyncNow();
+        syncTopics().catch(() => {}); // 話題の同期に失敗しても、次に開いたときにやり直す
+      });
       shelfSyncNow();
     }
 
@@ -2089,6 +2139,7 @@
     async function obUse(token, repo) {
       obStatus(`${repo} を確かめています…`);
       const prev = { token: getToken(), repo: localStorage.getItem(DATA_REPO_KEY) };
+      if (repo !== getDataRepo()) state.topicsBase = null;
       try { localStorage.setItem(TOKEN_KEY, token); localStorage.setItem(DATA_REPO_KEY, repo); } catch (e) { obStatus('この端末では保存できませんでした', false); return; }
       const undo = () => { try {
         prev.token ? localStorage.setItem(TOKEN_KEY, prev.token) : localStorage.removeItem(TOKEN_KEY);
@@ -2156,6 +2207,7 @@
       if (!getToken() && !localStorage.getItem(OB_LATER_KEY)) obOpen();
       await refresh(false);
       renderTopics();
+      await syncTopics().catch(() => {});
       watchForNewTopics();
     }
     window.addEventListener('DOMContentLoaded', init);
