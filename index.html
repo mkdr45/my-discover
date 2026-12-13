@@ -2155,6 +2155,7 @@
       renderSync();
       shelfSyncNow();
       await refresh(false);
+      await syncTopics().catch(() => {}); // 2台目以降は、ほかの端末の話題を選んだ状態で④を開く
       setTimeout(() => obGo(4), 700);
     }
 
