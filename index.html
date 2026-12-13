@@ -625,6 +625,40 @@
       persist();
     }
 
+    // 読了の傾向：本棚で読了にした記事のジャンルと配信元を、弱めの好みとして並び順に足す
+    // ・★ は2倍、30日たつごとに半分。本棚は同期されるので、どの端末でも同じ傾向になる
+    // ・ジャンルの手がかりの言葉（words）は reading.json にある。なければジャンル名で照らし合わせる
+    let taste = { genre: {}, source: {}, words: [], hits: new Map() };
+    function buildTaste() {
+      const t = { genre: {}, source: {}, words: [], hits: new Map() };
+      for (const it of Object.values(shelf.items)) {
+        if (it.deleted || it.status !== 'read') continue;
+        const days = Math.max(0, (Date.now() - (Date.parse(it.readAt || it.addedAt) || Date.now())) / 86400000);
+        const w = Math.pow(0.5, days / 30) * (it.starred ? 2 : 1);
+        if (it.genre && it.genre !== 'その他') t.genre[it.genre] = (t.genre[it.genre] || 0) + w;
+        if (it.source) t.source[it.source] = (t.source[it.source] || 0) + w;
+      }
+      for (const name of Object.keys(t.genre)) {
+        const g = shelf.genres[name];
+        if (!g || g.deleted) continue;
+        const words = (Array.isArray(g.words) && g.words.length ? g.words : name.split('・')).map(x => norm(String(x))).filter(Boolean);
+        // 英数字の言葉は単語として一致したときだけ（NAS が NASA に当たらないように）
+        t.words.push([name, words.map(x => /^[\x20-\x7e]+$/.test(x)
+          ? new RegExp((/^[a-z0-9]/.test(x) ? '(^|[^a-z0-9])' : '') + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (/[a-z0-9]$/.test(x) ? '($|[^a-z0-9])' : '')) : x)]);
+      }
+      taste = t;
+    }
+    function tasteScore(a) {
+      let hit = taste.hits.get(a.id);
+      if (hit === undefined) {
+        const title = norm(a.title);
+        hit = Math.max(0, ...taste.words.filter(([, ws]) => ws.some(w => typeof w === 'string' ? title.includes(w) : w.test(title)))
+          .map(([name]) => taste.genre[name]));
+        taste.hits.set(a.id, hit);
+      }
+      return Math.tanh(hit / 4) * 0.25 + Math.tanh((taste.source[a.source] || 0) / 4) * 0.1;
+    }
+
     function score(a) {
       const hours = Math.max(0, (Date.now() - (Date.parse(a.published) || Date.now())) / 3600000);
       const fresh = Math.exp(-hours / 24);                       // 新しいほど高い
@@ -632,7 +666,7 @@
       const topicAff = Math.max(0, ...matchedTopics(a).map(t => state.affinity.topic[t] || 0), 0);
       const srcAff = state.affinity.source[a.source] || 0;
       const image = a.image ? 0.05 : 0;
-      return fresh + popular + Math.tanh(topicAff / 6) * 0.5 + Math.tanh(srcAff / 6) * 0.4 + image;
+      return fresh + popular + Math.tanh(topicAff / 6) * 0.5 + Math.tanh(srcAff / 6) * 0.4 + tasteScore(a) + image;
     }
 
     /* =========================================================
@@ -640,6 +674,7 @@
        ========================================================= */
     // 更新時だけ並びを決める（操作のたびに入れ替わらないように）
     function buildFeed() {
+      buildTaste();
       const pool = data.articles.filter(a => !state.dismissedIds.includes(a.id));
       const main = pool.filter(a => matchedTopics(a).length).sort((x, y) => score(y) - score(x));
       const others = pool.filter(a => !matchedTopics(a).length)
